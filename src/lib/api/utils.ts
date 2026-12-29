@@ -8,7 +8,15 @@ export function formBody(params: Record<string, string | null | undefined>) {
 	return formBody;
 }
 
-const ALLOWED_CREDENTIALS_REGEX = /^[A-Za-z]*$/;
+const DISALLOWED_CREDENTIALS_REGEX = /[^\x20-\x7E]/;
+
+function decodeCredential(value: string): string {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		throw new Error('Invalid percent-encoding in credentials');
+	}
+}
 
 export function wrapFetchWithCredentials(
 	fetch: typeof globalThis.fetch,
@@ -16,11 +24,17 @@ export function wrapFetchWithCredentials(
 ): { fetch: typeof globalThis.fetch; url: URL } {
 	let wrappedFetch = fetch;
 	if (url.username && url.password) {
-		const username = url.username; // copy value
-		const password = url.password; // copy value
+		const username = decodeCredential(url.username);
+		const password = decodeCredential(url.password);
 
-		if (!ALLOWED_CREDENTIALS_REGEX.test(username) || !ALLOWED_CREDENTIALS_REGEX.test(password)) {
-			throw new Error('Non-ASCII characters are not allowed in credentials');
+		if (
+			DISALLOWED_CREDENTIALS_REGEX.test(username) ||
+			DISALLOWED_CREDENTIALS_REGEX.test(password)
+		) {
+			throw new Error('Credentials must contain only printable ASCII characters');
+		}
+		if (username.includes(':')) {
+			throw new Error('Basic auth username must not contain a colon');
 		}
 
 		wrappedFetch = async (input, init) => {
