@@ -42,6 +42,35 @@ test.describe('product page', () => {
 		expect(errors).toEqual([]);
 	});
 
+	test('attributes the last check to the latest checker, not the first tag', async ({ page }) => {
+		await page.goto(`/products/${RICH}`);
+		const sources = page.locator('#data-sources');
+		const lastCheck = sources.locator('.stat').filter({ hasText: 'Last check' });
+		await expect(
+			lastCheck.getByRole('link', { name: 'latest-checker', exact: true })
+		).toBeVisible();
+		await expect(lastCheck.getByRole('link', { name: 'first-checker', exact: true })).toHaveCount(
+			0
+		);
+		const otherCheckers = sources.getByText('Product page also checked by').locator('..');
+		await expect(
+			otherCheckers.getByRole('link', { name: 'first-checker', exact: true })
+		).toBeVisible();
+		await expect(
+			otherCheckers.getByRole('link', { name: 'another-checker', exact: true })
+		).toBeVisible();
+		await expect(
+			otherCheckers.getByRole('link', { name: 'latest-checker', exact: true })
+		).toHaveCount(0);
+	});
+
+	test('does not name a last checker when the product has no check date', async ({ page }) => {
+		await page.goto(`/products/${SPARSE}`);
+		const lastCheck = page.locator('#data-sources .stat').filter({ hasText: 'Last check' });
+		await expect(lastCheck.getByText('Never checked')).toBeVisible();
+		await expect(lastCheck.getByRole('link')).toHaveCount(0);
+	});
+
 	test('renders a product with almost no data', async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (err) => errors.push(err.message));

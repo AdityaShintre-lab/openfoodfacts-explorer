@@ -103,6 +103,16 @@
 		return state.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 	}
 
+	const hasLastCheck = $derived(
+		typeof product.last_checked_t === 'number' &&
+			Number.isFinite(product.last_checked_t) &&
+			product.last_checked_t > 0
+	);
+	const lastChecker = $derived(hasLastCheck ? product.last_checker : undefined);
+	const otherCheckers = $derived(
+		(product.checkers_tags ?? []).filter((checker) => checker !== lastChecker)
+	);
+
 	const doneStates = $derived(
 		(product.states_hierarchy ?? [])
 			.filter((state: string) => !state.includes('to-be-completed'))
@@ -152,39 +162,30 @@
 		</div>
 
 		<!-- Last check -->
-		<div
-			class={[
-				'stat',
-				oldnessClass(product.last_checked_t),
-				(product.last_checked_t === null ||
-					product.last_checked_t === undefined ||
-					Number.isNaN(product.last_checked_t)) &&
-					'text-warning'
-			]}
-		>
+		<div class={['stat', hasLastCheck ? oldnessClass(product.last_checked_t) : 'text-warning']}>
 			<div class="stat-title">{$_('product.datasources.last_check_title')}</div>
 			<div class="stat-figure">
-				{#if product.last_checked_t === null || product.last_checked_t === undefined || Number.isNaN(product.last_checked_t)}
+				{#if !hasLastCheck}
 					<IconMdiAlertCircle class="h-8 w-8" />
 				{:else}
 					<IconMdiCheck class="h-8 w-8" />
 				{/if}
 			</div>
-			<div class="stat-value" title={formatFullDate(product.last_checked_t)}>
-				{#if product.last_checked_t}
+			<div
+				class="stat-value"
+				title={formatFullDate(hasLastCheck ? product.last_checked_t : undefined)}
+			>
+				{#if hasLastCheck}
 					{formatTimeSince(product.last_checked_t)}
 				{:else}
 					{$_('product.datasources.never_checked')}
 				{/if}
 			</div>
 			<div class="stat-desc">
-				{#if product.checkers_tags && product.checkers_tags.length > 0}
-					{const last_checker = $derived(product.checkers_tags[0])}
+				{#if hasLastCheck}
 					{$_('product.datasources.user')}
-					<a href={resolve('/users/[user]', { user: last_checker })} class="underline">
-						{last_checker ?? $_('product.datasources.unknown')}
-					</a>
-				{:else}
+					{@render user(lastChecker ?? null)}
+				{:else if otherCheckers.length === 0}
 					{$_('product.datasources.check_be_first')}
 				{/if}
 			</div>
@@ -232,12 +233,12 @@
 	{/if}
 
 	<!-- Checkers -->
-	{#if product.checkers_tags && product.checkers_tags.length > 1}
+	{#if otherCheckers.length > 0}
 		<p class="mt-2 text-sm">
 			<span class="text-gray-600 dark:text-gray-300">
 				{$_('product.datasources.also_checked_by')}
 			</span>
-			{#each product.checkers_tags.slice(1) as checker, i (i)}
+			{#each otherCheckers as checker, i (i)}
 				{#if i > 0},
 				{/if}
 				{@render user(checker)}

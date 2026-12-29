@@ -16,11 +16,33 @@ const fixture = (name) =>
 const routes = [
 	{
 		match: (url) => url.pathname === '/api/v3/product/3017620422003',
-		body: () => fixture('product-rich')
+		body: () => {
+			const data = fixture('product-rich');
+			// Synthetic checker names: tags are ordered by first check, not most recent check.
+			return {
+				...data,
+				product: {
+					...data.product,
+					last_checker: 'latest-checker',
+					checkers_tags: ['first-checker', 'latest-checker', 'another-checker']
+				}
+			};
+		}
 	},
 	{
 		match: (url) => url.pathname === '/api/v3/product/2000000000008',
-		body: () => fixture('product-sparse')
+		body: () => {
+			const data = fixture('product-sparse');
+			return {
+				...data,
+				product: {
+					...data.product,
+					last_checked_t: 0,
+					last_checker: 'historical-checker',
+					checkers_tags: ['historical-checker']
+				}
+			};
+		}
 	},
 	{
 		// The real API normalizes 12 and 14 digit barcodes to 13 digits, and says so in a warning
